@@ -1,0 +1,13 @@
+{
+  "symbol": "XAUUSD",
+  "timeframe": "M1",
+  "requested_start_utc": "2004-06-01T00:00:00+00:00",
+  "requested_end_exclusive_utc": "2016-12-24T00:00:00+00:00",
+  "bars": 3631548,
+  "first_utc": "2004-06-11T07:18:00+00:00",
+  "last_utc": "2016-12-23T23:54:00+00:00",
+  "gaps_over_one_minute": 211261,
+  "largest_gap_minutes": 6560.0,
+  "empty_intervals": [],
+  "failed_intervals": []
+}

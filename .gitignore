@@ -3,4 +3,6 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
-data/market/
+data/market/*
+!data/market/*.csv
+!data/market/*.coverage.json

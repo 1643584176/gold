@@ -72,7 +72,7 @@ python main.py data/xauusd.csv --holding-days 7 > result.json
 python export_mt5_m1.py data/market/xauusd_m1.csv --symbol XAUUSD --start 2016-01-01 --terminal 'C:\Program Files\MetaTrader 5\terminal64.exe'
 ```
 
-可选 `--end YYYY-MM-DD` 指定不含当日的 UTC 结束日期；默认截至运行时的当前分钟之前。输出包含 `time_utc,open,high,low,close,tick_volume,spread,real_volume`，以及同名 `.coverage.json` 覆盖报告。脚本按月请求、校验时间顺序和 OHLC，不覆盖已有文件；空区间和请求失败区间均会记录。`spread` 使用 MT5 的点数单位，换算价格需了解品种点值。`data/market/` 已加入 `.gitignore`。
+可选 `--end YYYY-MM-DD` 指定不含当日的 UTC 结束日期；默认截至运行时的当前分钟之前。输出包含 `time_utc,open,high,low,close,tick_volume,spread,real_volume`，以及同名 `.coverage.json` 覆盖报告。脚本按月请求、校验时间顺序和 OHLC，不覆盖已有文件；空区间和请求失败区间均会记录。`spread` 使用 MT5 的点数单位，换算价格需了解品种点值。`data/market/` 下的 CSV 使用 Git LFS 管理，覆盖报告正常提交；其他文件默认忽略。推送数据前须确认远程支持 Git LFS 且有足够配额。
 
 覆盖报告的时间缺口包含周末、假日、无报价及可能的数据缺失，不能仅凭缺口数量判断质量；即使没有请求失败，也不能证明历史完整。价格来源、时间戳、点差以及历史是否经过重建，均应向数据提供方核实。
 
