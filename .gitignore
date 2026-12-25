@@ -6,3 +6,6 @@ venv/
 data/market/*
 !data/market/*.csv
 !data/market/*.coverage.json
+# Generated backtests and local replay snapshots
+/data/reports/**/*.csv
+/data/reports/*.zip
