@@ -9,3 +9,9 @@ data/market/*
 # Generated backtests and local replay snapshots
 /data/reports/**/*.csv
 /data/reports/*.zip
+
+# Project-local trading journals and learner state
+/data/learning/
+
+# Local pre-cleanup recovery copy with the original research journals.
+/archive/m1-before-reset/
