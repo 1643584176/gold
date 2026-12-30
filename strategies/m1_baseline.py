@@ -153,11 +153,12 @@ def enter(day, base, leg, i, *, fixed=True):
     return tuple(tr for tr in fresh if tr is not None)
 
 
-def combine(row, second):
+def combine(row, second, *, early=None):
     """Only splice when both plans refer to the same original main stop."""
     main = row["fast4"]
     base = row["base"]
-    cut_at = 1+int(base[0][0][11:16] < "06:00")
+    # The decision clock can differ from the UTC timestamps saved in the ledger.
+    cut_at = 1+int(base[0][0][11:16] < "06:00" if early is None else early)
     if (main[cut_at-1][1] != base[cut_at-1][1] or
             [t[:5] for t in main[cut_at:]] != base[cut_at:] or
             [t[:5] for t in second[:cut_at]] != base[:cut_at]):
@@ -189,7 +190,7 @@ def adjust(day, trades, history):
             return None
         if day.date >= "2023-01-01" and len(history) == 20 and sum(history) > max(0, max(history)):
             second = [list(t) for t in annotated(day, seq)]
-            row["both"] = combine(row, second) if "fast4" in row else second
+            row["both"] = combine(row, second, early=off) if "fast4" in row else second
             if not row["both"]:
                 return None
         history.append(sum(map(net, seq))-sum(map(net, trades)))
@@ -204,18 +205,18 @@ def quotes():
             yield get_day(stamp, idx)
 
 
-def generate(days=None):
-    """Warm up calendar context only. All other histories start in 2020."""
+def generate(days=None, *, start="2020-01-01"):
+    """Warm up calendar context only. All other histories begin at start."""
     history, timing = History(), Timing(12, 1, True)
     ranges, results = deque(maxlen=20), deque(maxlen=20)
     prior, rows = deque(maxlen=3), {}
     for day in quotes() if days is None else days:
         if day.cutoff == len(day.times):
-            if day.date >= "2020-01-01":
+            if day.date >= start:
                 print("Missing liquidation", day.date)
                 return None
             continue
-        if day.date >= "2020-01-01":
+        if day.date >= start:
             ref = observation(day, history)
             if not ref or observation(prefix(day, ref[0]), history) != ref:
                 print("Signal mismatch", day.date)
