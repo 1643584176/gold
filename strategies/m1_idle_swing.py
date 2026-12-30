@@ -27,9 +27,9 @@ def prepare(day, row):
 
 
 def run(records=None, *, choices=("base",), offsets=range(14), costs=(0, 20, 40),
-        name="baseline", source=SOURCE, cross=False, planner=None):
+        name="baseline", source=SOURCE, cross=False, planner=None, start="2020-01-01"):
     """Only use complete sessions. The planner receives the original, target-free fills."""
-    begin = parse_start("2020-01-01")
+    begin = parse_start(start)
     books = {(m, n, c): PathBook(begin+timedelta(days=n))
              for m in choices for n in offsets for c in costs if cross or not n or not c}
     for (_, _, c), b in books.items():
@@ -49,7 +49,8 @@ def run(records=None, *, choices=("base",), offsets=range(14), costs=(0, 20, 40)
             if book.start.date() > now.date():
                 continue
             reset_if_due(book, now)
-            seq = guarded if defensive(book, now) else base if book.finishing else plans[m]
+            # A cost-dependent signal may select a different exit before repricing fills.
+            seq = guarded if defensive(book, now) else base if book.finishing else plans.get((m, c), plans[m])
             key = tuple(id(t) for t in seq), c
             if key not in fills:
                 fills[key] = tuple(costlier(t, c) for t in seq) if c else seq

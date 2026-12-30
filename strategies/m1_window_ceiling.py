@@ -6,12 +6,15 @@ cannot be added together. Selecting the earliest finish below is hindsight only.
 from datetime import timedelta
 
 from .m1_accounts import PathBook, defensive, limited
+from .m1_execution import costlier
 from .m1_idle_swing import SOURCE, prepare, sessions
 from .m1_market import parse_start, save
 from .m1_reversal_response import alternatives
 
 
-def rolling(records=None, modes=("base", "stop_bounce"), planner=alternatives):
+def rolling(records=None, modes=("base", "stop_bounce"), planner=alternatives, *, cost=0,
+            book_factory=None, own_signals=False, regular_plan=None):
+    """A regular_plan callback can supply the sole defensive/micro signal or an empty day."""
     active = []
     results = {mode: [] for mode in modes}
     last = None
@@ -26,15 +29,26 @@ def rolling(records=None, modes=("base", "stop_bounce"), planner=alternatives):
         plans = planner(day, base, {}, modes)
         if not plans:
             return None
-        guard = limited(day, base)
-        active.extend((now, mode, PathBook(now)) for mode in modes)
+        if cost:
+            plans = {m: tuple(costlier(t, cost) for t in plans.get((m, cost), plans[m]))
+                     for m in modes}
+            base = tuple(costlier(t, cost) for t in base)
+        if regular_plan is None:
+            defaults = {m: plans[m] if own_signals else base for m in modes}
+            guards = {m: limited(day, seq) for m, seq in defaults.items()}
+        else:
+            defaults = guards = regular_plan(day, base, modes, cost)
+        for mode in modes:
+            account = PathBook(now) if book_factory is None else book_factory(now, mode)
+            account.fee += cost//2
+            active.append((now, mode, account))
         cache, remaining = {}, []
         for start, mode, book in active:
             due = start+timedelta(days=14)
             if now >= due:
                 book.finish(due-timedelta(minutes=1), "failed_timeout")
             else:
-                seq = guard if defensive(book, now) else base if book.finishing else plans[mode]
+                seq = guards[mode] if defensive(book, now) else defaults[mode] if book.finishing else plans[mode]
                 key = tuple(id(t) for t in seq)
                 if not book.step(day, now, seq, cache.setdefault(key, {})):
                     return None

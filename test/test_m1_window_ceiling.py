@@ -36,3 +36,10 @@ class WindowTest(unittest.TestCase):
 
     def test_duplicate_day_is_rejected(self):
         self.assertIsNone(rolling([quotes(0), quotes(0)]))
+
+    def test_extra_cost_is_per_ounce_on_every_trade(self):
+        records = [quotes(i) for i in (0, 2, 13, 15)]
+        base = rolling(records, modes=("base",))["base"]
+        stressed = rolling(records, modes=("base",), cost=20)["base"]
+        for ref, row in zip(base, stressed, strict=True):
+            self.assertEqual(row[3], ref[3]-400*ref[7])

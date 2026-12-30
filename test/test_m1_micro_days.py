@@ -4,7 +4,7 @@ import numpy as np
 
 from strategies.m1_market import Day, QuoteBlock, parse_start
 from strategies.m1_accounts import INITIAL, TARGET, MicroDays, timed_fill
-from strategies.m1_execution import order
+from strategies.m1_execution import cut, order
 
 
 def session(date="2026-01-30", move=0):
@@ -28,6 +28,21 @@ def run_day(book, day):
 
 
 class MicroDaysTest(unittest.TestCase):
+    def test_optional_early_entry_cannot_supply_a_missing_day(self):
+        day = session()
+        day.times[:2] = [300, 301]
+        day.q.stamps[:2] = [f"{day.date}T05:0{i}:00+00:00" for i in (0, 1)]
+        optional, regular = cut(order(day, 1, -1), 2), order(day, 3, 1)
+        book = early()
+        self.assertTrue(book.step(day, parse_start(day.date), (optional,), {}))
+        self.assertEqual(book.daily[day.date], 0)
+        self.assertEqual(len(book.opened), 2)
+        self.assertFalse(book.micro)
+        self.assertTrue(book.step(day, parse_start(day.date), (optional, regular), {}))
+        self.assertEqual(book.micro[0]["entry"], day.q.stamps[3])
+        self.assertEqual(book.micro[0]["side"], 1)
+        self.assertEqual(book.micro[0]["minutes"], 2)
+
     def test_one_ounce_costs_open_and_close_spreads(self):
         day = session(move=100)
         day.q.spread[2] = 45

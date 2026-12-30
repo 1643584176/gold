@@ -23,6 +23,14 @@ def floor(opening):
     return max(opening-DAILY, FLOOR)
 
 
+def deadline(book):
+    """Only the separate deadline sensitivity replay overrides the 14-day clock."""
+    days = getattr(book, "deadline_days", 14)
+    if days is None:
+        return datetime.max.replace(tzinfo=book.start.tzinfo)
+    return book.start.replace(hour=0, minute=0)+timedelta(days=days)
+
+
 class Trace:
     def __init__(self, account):
         self.account = account
@@ -63,20 +71,21 @@ class Trace:
             return False
         if self.balance+fill["pnl"] != fill["balance"]:
             return False
-        if d*(fill["fill"]-entry)*20-400 != fill["pnl"]:
+        ounces = fill.get("ounces", 20)
+        if (d*(fill["fill"]-entry)-20)*ounces != fill["pnl"]:
             return False
         gaps = np.flatnonzero(np.diff(day.times[i:j+1]) != 1)
         for n in gaps:
             self.gaps.append((q.stamps[i+n], q.stamps[i+n+1]))
         spread = q.spread[i-1:j] if d < 0 else 0
         def equity(arr):
-            return self.balance-200+d*(arr[i:j+1]+spread-entry)*20
+            return self.balance+(d*(arr[i:j+1]+spread-entry)-10)*ounces
         top = equity(q.high if d > 0 else q.low)
         low = equity(q.low if d > 0 else q.high)
         at_open = int(equity(q.op)[-1])
         paid = int(fill["balance"])
         price = int(q.op[j])+(int(q.spread[j-1]) if d < 0 else 0)
-        possible_stop = d*(price-stop) > 0 and fill["fill"] == stop-d*10
+        possible_stop = stop is not None and d*(price-stop) > 0 and fill["fill"] == stop-d*10
         top[-1] = max(at_open, paid, int(top[-1]) if possible_stop else at_open)
         low[-1] = min(at_open, paid)
         for n, (high, bottom) in enumerate(zip(top.tolist(), low.tolist()), i):
@@ -131,7 +140,7 @@ class Chain:
     def step(self, day, now, pair, cache):
         if self.start.date() > now.date():
             return True
-        due = self.start.replace(hour=0, minute=0)+timedelta(days=14)
+        due = deadline(self)
         if now >= due:
             self.finish(due-timedelta(minutes=1), "failed_timeout")
         v = self.risk
@@ -176,7 +185,7 @@ class MinimumDays(Chain):
     def step(self, day, now, pair, cache):
         if self.start.date() > now.date():
             return True
-        due = self.start.replace(hour=0, minute=0)+timedelta(days=14)
+        due = deadline(self)
         if now >= due:
             self.finish(due-timedelta(minutes=1), "failed_timeout")
         # In this intraday model all entries of a session share the same local date.
@@ -210,6 +219,8 @@ def timed_fill(day, k, side, fee=10):
 
 
 class MicroDays(MinimumDays):
+    target = TARGET
+
     def __init__(self, start, required=4, fee=10):
         super().__init__(start, required)
         self.fee = fee
@@ -224,10 +235,15 @@ class MicroDays(MinimumDays):
         super().finish(stamp, status)
 
     def step(self, day, now, pair, cache):
-        due = self.start.replace(hour=0, minute=0)+timedelta(days=14)
+        due = deadline(self)
         if not self.finishing or now >= due:
             return super().step(day, now, pair, cache)
-        k, side = pair[0][:2]
+        # Optional early orders do not satisfy the regular-signal rule for a micro day.
+        first = next((t for t in pair if t is not None and day.times[t[0]] >= 360), None)
+        if first is None:
+            self.daily.setdefault(day.date, 0)
+            return True
+        k, side = first[:2]
         date = local(day.q.stamps[k])
         if date in self.opened:
             return True
@@ -248,7 +264,7 @@ class MicroDays(MinimumDays):
                                balance=settled, days=len(self.opened)))
         if len(self.opened) >= self.required:
             self.finishing = False
-            if settled >= TARGET:
+            if settled >= self.target:
                 self.finish(parse_start(fill["exit"]), "target_reached")
             # Below target after the fourth day: normal signals resume next session.
         return True
@@ -272,11 +288,11 @@ def limited(day, trades):
 
 
 def defensive(book, now, loss=2000):
-    due = book.start.replace(hour=0, minute=0)+timedelta(days=14)
+    due = deadline(book)
     return bool(loss and now < due and not book.finishing and book.risk.balance <= INITIAL-100*loss)
 
 
 def reset_if_due(book, now):
-    due = book.start.replace(hour=0, minute=0)+timedelta(days=14)
+    due = deadline(book)
     if now >= due:
         book.finish(due-timedelta(minutes=1), "failed_timeout")
