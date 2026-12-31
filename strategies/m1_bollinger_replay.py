@@ -73,13 +73,21 @@ class CachedBook(SizeBook):
         return True
 
 
+def matches_sessions(source, index, start, end):
+    """A stray quote during a calendar closure cannot supply a trading session."""
+    expected = sorted(d for d in index if start <= d < end)
+    omitted = [d for d in expected if d not in source]
+    return (list(source) == [d for d in expected if d in source]
+            and all(get_day(d, index).cutoff == 0 for d in omitted))
+
+
 def replay(args, *, study="bollinger", modes=MODES, builder=plans, book_factory=None):
     period, _, start, end, distance = args
     idx = read("quote_index")
     if idx["files"] != [[p.name, p.stat().st_size, p.stat().st_mtime_ns] for p in FILES]:
         return None
     source = read(f"base_{period}_plans")
-    if list(source) != sorted(d for d in idx["days"] if start <= d < end):
+    if not matches_sessions(source, idx["days"], start, end):
         return None
     name = f"{study}_{period}_{distance}"
     begin = parse_start(start)
@@ -111,7 +119,9 @@ def replay(args, *, study="bollinger", modes=MODES, builder=plans, book_factory=
             reduced = defensive(book, now) or book.finishing
             key = m, reduced, cost
             if key not in priced:
-                seq = primary[m] if reduced else paths[m]
+                # A break-even decision can change before costs are applied to fills.
+                schedule = primary if reduced else paths
+                seq = schedule.get((m, cost), schedule[m])
                 priced[key] = tuple(costlier(t, cost) for t in seq) if cost else seq
                 caches[key] = {}
             n = len(book.log) if book.log is not None else None
@@ -136,7 +146,15 @@ def replay(args, *, study="bollinger", modes=MODES, builder=plans, book_factory=
                     t.update(branch=row["branch"], source=row["source"])
         return paths
 
-    records = ((get_day(d, idx["days"]), row) for d, row in source.items())
+    if period == "recent":
+        from .m1_recent_quotes import sessions
+
+        cached = sessions()
+        if not cached or list(cached) != list(source):
+            return None
+        records = ((cached[d], row) for d, row in source.items())
+    else:
+        records = ((get_day(d, idx["days"]), row) for d, row in source.items())
     windows = rolling(records, modes=modes, planner=planner, book_factory=make,
                       regular_plan=lambda day, base, modes, cost: primary)
     if not windows:

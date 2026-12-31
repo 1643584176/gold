@@ -1,0 +1,14 @@
+{
+  "symbol": "XAUUSD",
+  "timeframe": "M5",
+  "requested_start_utc": "2016-12-30T00:00:00+00:00",
+  "requested_end_exclusive_utc": "2026-12-30T06:23:00+00:00",
+  "closed_end_exclusive_utc": "2026-12-30T06:20:00+00:00",
+  "bars": 701713,
+  "first_utc": "2016-12-30T01:05:00+00:00",
+  "last_utc": "2026-12-30T06:15:00+00:00",
+  "gaps_over_one_period": 2642,
+  "largest_gap_minutes": 4870.0,
+  "empty_intervals": [],
+  "failed_intervals": []
+}

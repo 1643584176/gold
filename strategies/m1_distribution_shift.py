@@ -34,8 +34,13 @@ def shift(history, opening):
 def flipped(day, base, off, delay):
     """Preserve the early fill. Rebuild the first stop and all downstream entries."""
     k, old = base[off][:2]
-    side = -old
-    trades = replace(day, base[0] if off else None, k, side)
+    return regular_path(day, base[0] if off else None, k, -old, delay)
+
+
+def regular_path(day, early, k, side, delay):
+    """Rebuild the regular sequence after changing the side or fill minute."""
+    off = int(early is not None)
+    trades = replace(day, early, k, side)
     if not trades:
         return None
     seq = tuple(t for t in trades if t is not None)

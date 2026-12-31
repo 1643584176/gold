@@ -19,6 +19,8 @@ def rate(when, opening=10, high=11, low=9, close=10):
 
 class FakeMT5:
     TIMEFRAME_M1 = 1
+    TIMEFRAME_H4 = 16388
+    TIMEFRAME_D1 = 16408
 
     def __init__(self, chunks):
         self.chunks = iter(chunks)
@@ -64,6 +66,24 @@ class M1ExportTests(unittest.TestCase):
         result = export(mt5, "XAUUSD", self.start, self.end, self.output)
         self.assertEqual(result["failed_intervals"][0]["error_code"], -4)
         self.assertEqual(sleep.call_count, 2)
+
+    def test_native_h4_excludes_partial_bar(self):
+        end = self.start + timedelta(hours=14, minutes=23)
+        mt5 = FakeMT5([[rate(self.start), rate(self.start + timedelta(hours=4)),
+                        rate(self.start + timedelta(hours=8))]])
+        report = export(mt5, "XAUUSD", self.start, end, self.output, "H4")
+        cutoff = self.start + timedelta(hours=12)
+        self.assertEqual(mt5.calls, [("XAUUSD", mt5.TIMEFRAME_H4, self.start, cutoff - timedelta(seconds=1))])
+        self.assertEqual(report["closed_end_exclusive_utc"], cutoff.isoformat())
+        self.assertEqual(report["gaps_over_one_period"], 0)
+
+    def test_daily_date_compatible_with_smash_day(self):
+        from strategies.smash_day import load_bars
+
+        mt5 = FakeMT5([[rate(self.start)]])
+        export(mt5, "XAUUSD", self.start, self.start + timedelta(hours=30), self.output, "D1")
+        self.assertEqual(load_bars(self.output)[0].date, "2020-01-31")
+        self.assertEqual(mt5.calls[0][3], self.start + timedelta(days=1) - timedelta(seconds=1))
 
     def test_invalid_or_duplicate_bars_remove_output(self):
         first = self.start + timedelta(minutes=1)

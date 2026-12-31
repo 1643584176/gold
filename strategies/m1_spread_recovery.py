@@ -85,8 +85,7 @@ def coverage():
         events.update(data["events"])
     years = defaultdict(Counter)
     seen = set()
-    # Both samples begin after the 2016 file boundary.
-    with FILES[1].open(encoding="utf-8") as source:
+    with FILES[0].open(encoding="utf-8") as source:
         for line in source:
             date = line[:10]
             if date not in dates or line[11:16] >= "05:15":

@@ -13,7 +13,7 @@ from .m1_ftmo_breaks import CALENDAR
 DATA = Path(__file__).resolve().parents[1]/"data"
 ROOT = DATA/"learning"/"m1_current"
 INDEX = DATA/"learning"/"local_replay_v1"/"quote_index.json"
-FILES = tuple(DATA/"market"/f"XAUUSD_M1_{span}.csv" for span in ("2004_2016", "2016_2026"))
+FILES = (DATA/"market"/"XAUUSD_M1_2016_2026.csv",)
 CUTOFF_MINUTE = 21*60+30
 
 
